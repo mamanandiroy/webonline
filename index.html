@@ -1,0 +1,650 @@
+<!doctype html>
+<html lang="id" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>RPL SMART LABORATORY - IoT Smart Building Dashboard</title>
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: "class",
+        theme: {
+          extend: {
+            screens: {
+              xs: "420px",
+            },
+            colors: {
+              brand: {
+                50: "#ecfeff",
+                100: "#cffafe",
+                500: "#06b6d4",
+                600: "#0891b2",
+                900: "#164e63",
+              },
+            },
+          },
+        },
+      };
+    </script>
+
+    <!-- FontAwesome CDN -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+    <!-- MQTT.js CDN -->
+    <script src="https://unpkg.com/mqtt@5.3.5/dist/mqtt.min.js"></script>
+
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-cyan-500 selection:text-white">
+    <!-- Top Navigation Bar (Fully Mobile-Responsive) -->
+    <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md border-b border-slate-800 shadow-sm">
+      <div class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+        <!-- Top Row: Brand & Quick Action Controls -->
+        <div class="flex items-center justify-between gap-2">
+          <!-- Brand & Device Tag -->
+          <div class="flex items-center space-x-2.5 min-w-0">
+            <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-emerald-500 flex items-center justify-center shadow-md shadow-cyan-500/20 shrink-0">
+              <i class="fa-solid fa-microchip text-slate-950 text-lg sm:text-xl font-bold"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center space-x-1.5 sm:space-x-2">
+                <h1 class="text-sm sm:text-base md:text-lg font-bold tracking-tight text-white truncate">
+                  <span class="sm:hidden">RPL SMART LAB</span>
+                  <span class="hidden sm:inline">RPL SMART LABORATORY</span>
+                </h1>
+                <span class="text-[9px] sm:text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-cyan-950/80 text-cyan-400 border border-cyan-800/80 shrink-0 font-semibold">ESP32</span>
+              </div>
+              <p class="text-[11px] text-slate-400 truncate hidden xs:block">IoT Smart Building System</p>
+            </div>
+          </div>
+
+          <!-- Action Buttons -->
+          <div class="flex items-center space-x-1.5 sm:space-x-2 shrink-0">
+            <!-- Audio Buzzer Mute Toggle -->
+            <button id="btnMuteSound" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-slate-400 hover:text-white transition flex items-center shrink-0" title="Toggle Audio Buzzer">
+              <i class="fa-solid fa-volume-xmark"></i>
+              <span class="hidden md:inline ml-1.5">Audio: Senyap</span>
+            </button>
+
+            <!-- Simulation Switch (Always accessible on mobile) -->
+            <label class="inline-flex items-center cursor-pointer bg-slate-800/80 hover:bg-slate-800 px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-700 transition shrink-0" title="Mode Simulasi Firmware (Uji coba tanpa hardware)">
+              <input id="simulationToggle" type="checkbox" class="sr-only peer" />
+              <div
+                class="relative w-7 sm:w-8 h-4 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full rtl:peer-checked:after:-translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-cyan-500"
+              ></div>
+              <span class="ms-1.5 text-[11px] sm:text-xs font-medium text-slate-300">Sim</span>
+            </label>
+
+            <!-- Settings Button -->
+            <button id="btnOpenSettings" type="button" class="p-2 rounded-lg bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition shrink-0" title="Pengaturan MQTT Broker">
+              <i class="fa-solid fa-gear text-xs sm:text-sm"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Sub Row: Status Message & Connection Pill -->
+        <div class="flex items-center justify-between gap-2 mt-2 pt-2 border-t border-slate-800/60 text-xs">
+          <div class="flex items-center space-x-1.5 min-w-0">
+            <span class="text-slate-400 text-[10px] sm:text-xs shrink-0 font-medium">Status :</span>
+            <span id="systemStatusMsg" class="text-slate-300 font-medium truncate text-[10px] sm:text-xs">Menghubungkan...</span>
+          </div>
+
+          <!-- Live Connection Pill -->
+          <div id="connectionStatusPill" class="inline-flex items-center px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[10px] sm:text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30 shrink-0">
+            <span id="connectionStatusDot" class="w-2 h-2 rounded-full bg-amber-400 mr-1.5 animate-ping"></span>
+            <span id="connectionStatusText">Koneksi...</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Emergency / Intruder Alarm Banner (Responsive Stacking) -->
+    <div id="alarmBanner" class="hidden bg-rose-600/95 text-white px-3 sm:px-4 py-2.5 sm:py-3 border-b border-rose-500 shadow-lg shadow-rose-950/50 backdrop-blur">
+      <div class="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center space-x-2.5 min-w-0">
+          <span class="flex h-3 w-3 relative shrink-0">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+            <span class="relative inline-flex rounded-full h-3 w-3 bg-white"></span>
+          </span>
+          <i class="fa-solid fa-triangle-exclamation text-lg sm:text-xl shrink-0"></i>
+          <div class="min-w-0">
+            <h2 class="text-xs sm:text-sm font-black uppercase tracking-wider">STATUS DARURAT: ALARM AKTIF!</h2>
+            <p id="alarmBannerText" class="text-[11px] sm:text-xs text-rose-100 font-medium truncate">PERINGATAN BAHAYA ATAU TERDETEKSI PENYUSUP!</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 self-start sm:self-auto shrink-0">
+          <span class="text-[10px] sm:text-xs font-mono bg-rose-950/70 px-2 py-0.5 rounded border border-rose-400/60 font-semibold">Buzzer ON</span>
+          <span class="text-[10px] sm:text-xs font-mono bg-rose-950/70 px-2 py-0.5 rounded border border-rose-400/60 font-semibold">Lampu ON</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+      <!-- Top Key Metrics Grid -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <!-- Card 1: System Mode & Security -->
+        <div class="glass-panel rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between flex-wrap gap-1.5 mb-2">
+            <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">Kontrol ESP32</span>
+            <span id="systemModeBadge" class="px-2.5 py-1 rounded-full text-[10px] sm:text-xs font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center shrink-0">
+              <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 mr-1.5 animate-pulse"></span>MODE AKTIF
+            </span>
+          </div>
+          <div class="my-2">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <p class="text-xs sm:text-sm font-semibold text-slate-200">Otomasi / Keamanan</p>
+                <p class="text-[10px] sm:text-xs text-slate-400">Aktif = Auto Sensor &bull; Armed = Intrusi</p>
+              </div>
+              <!-- Toggle Mode Aktif (Auto) vs Mode Nonaktif (Armed) -->
+              <label class="switch shrink-0">
+                <input id="systemModeToggle" type="checkbox" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+          <div class="mt-2 pt-2 sm:mt-3 sm:pt-3 border-t border-slate-800 flex items-center justify-between text-[11px] sm:text-xs text-slate-400">
+            <span>Push Button PIN 32</span>
+            <span class="font-mono text-cyan-400 text-[10px] sm:text-xs">cmd: MODE / ARM</span>
+          </div>
+        </div>
+
+        <!-- Card 2: Student Counter (Siswa di Lab) -->
+        <div class="glass-panel rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">Pengunjung Lab</span>
+            <span class="text-[11px] sm:text-xs font-mono text-cyan-400"><i class="fa-solid fa-door-open mr-1"></i>Pintu Cerdas</span>
+          </div>
+          <div class="flex items-baseline space-x-2 my-1 sm:my-2">
+            <span id="countStudentsInside" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">0</span>
+            <span class="text-xs sm:text-sm font-medium text-slate-400">Siswa di Dalam</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-800 text-xs">
+            <div class="bg-slate-900/60 p-2 rounded-xl border border-slate-800">
+              <span class="text-slate-400 block text-[9px] sm:text-[10px] uppercase font-semibold truncate">Masuk (IR &rarr; US)</span>
+              <span id="countStudentsIn" class="text-emerald-400 font-bold font-mono text-base sm:text-lg">0</span>
+            </div>
+            <div class="bg-slate-900/60 p-2 rounded-xl border border-slate-800">
+              <span class="text-slate-400 block text-[9px] sm:text-[10px] uppercase font-semibold truncate">Keluar (US &rarr; IR)</span>
+              <span id="countStudentsOut" class="text-amber-400 font-bold font-mono text-base sm:text-lg">0</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Environmental (Suhu & Kelembapan) -->
+        <div class="glass-panel rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">Iklim Ruang (DHT11)</span>
+            <span id="statusTemperature"></span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 my-1 sm:my-2">
+            <div>
+              <span class="text-[9px] sm:text-[10px] text-slate-400 uppercase font-semibold">Suhu Ruang</span>
+              <div id="valTemperature" class="text-2xl sm:text-3xl font-extrabold text-rose-400 tracking-tight">--°C</div>
+            </div>
+            <div>
+              <span class="text-[9px] sm:text-[10px] text-slate-400 uppercase font-semibold">Kelembapan</span>
+              <div id="valHumidity" class="text-2xl sm:text-3xl font-extrabold text-cyan-400 tracking-tight">--%</div>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] sm:text-xs">
+            <span class="text-slate-400">Kipas Trigger:</span>
+            <span class="text-cyan-400 font-mono font-medium text-[10px] sm:text-xs">&ge;31°C / &gt;60% RH</span>
+          </div>
+        </div>
+
+        <!-- Card 4: Safety & Security Overview -->
+        <div class="glass-panel rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-400">Deteksi Bahaya</span>
+            <div id="buzzerIndicator" class="text-[11px] sm:text-xs font-medium text-slate-400"><i class="fa-regular fa-bell-slash mr-1"></i> Buzzer Off</div>
+          </div>
+          <div class="space-y-1.5 my-1 text-xs">
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-slate-300 text-[11px] sm:text-xs truncate"><i class="fa-solid fa-smog mr-1.5 text-amber-400"></i>MQ-2 Gas</span>
+              <span id="badgeMQ2" class="shrink-0"></span>
+            </div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-slate-300 text-[11px] sm:text-xs truncate"><i class="fa-solid fa-fire-flame-curved mr-1.5 text-rose-500"></i>Api Flame</span>
+              <span id="badgeFlame" class="shrink-0"></span>
+            </div>
+            <div class="flex items-center justify-between gap-1">
+              <span class="text-slate-300 text-[11px] sm:text-xs truncate"><i class="fa-solid fa-person-walking mr-1.5 text-sky-400"></i>PIR Gerak</span>
+              <span id="badgePIR" class="shrink-0"></span>
+            </div>
+          </div>
+          <div class="pt-2 border-t border-slate-800 flex items-center justify-between text-[11px] sm:text-xs text-slate-400">
+            <span>Status Intrusi:</span>
+            <span id="badgeIntruder" class="text-rose-400 font-bold hidden"><i class="fa-solid fa-triangle-exclamation mr-1"></i>PENYUSUP!</span>
+            <span class="text-slate-500 text-[10px]">PIR / IR / US</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actuators & Relays Section (4 Channels) -->
+      <div class="glass-panel rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 mb-4">
+          <div>
+            <h2 class="text-sm sm:text-base font-bold text-white flex items-center"><i class="fa-solid fa-bolt text-amber-400 mr-2"></i> Kontrol Aktuator Relay (4 Channel Active LOW)</h2>
+            <p class="text-[11px] sm:text-xs text-slate-400">Relay bekerja otomatis sesuai sensor atau manual override via MQTT. Mode Keamanan mengunci relay manual.</p>
+          </div>
+          <button
+            id="btnResetAuto"
+            type="button"
+            class="w-full sm:w-auto inline-flex items-center justify-center px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition shrink-0"
+          >
+            <i class="fa-solid fa-rotate-left mr-2 text-cyan-400"></i> Reset ke Otomatis
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <!-- Channel 1: Lampu 1 (PIN 23) -->
+          <div id="relayCard_1" class="relay-item-container bg-slate-900/80 rounded-xl p-3.5 sm:p-4 border border-slate-800 transition duration-200">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800 flex items-center justify-center shrink-0">
+                  <i id="relayIcon_1" class="fa-regular fa-lightbulb text-slate-500 text-xl sm:text-2xl"></i>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-xs sm:text-sm font-bold text-white truncate">Lampu 1</h3>
+                  <span class="text-[9px] sm:text-[10px] font-mono text-slate-400 block truncate">PIN 23 &bull; PIR Hold 5s</span>
+                </div>
+              </div>
+              <!-- Toggle -->
+              <label class="switch shrink-0">
+                <input id="relayToggle_1" type="checkbox" />
+                <span class="slider slider-amber"></span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between text-[11px] sm:text-xs pt-2.5 border-t border-slate-800/80">
+              <span class="text-slate-400">Logika: PIR Gerak</span>
+              <span id="relayBadge_1"></span>
+            </div>
+          </div>
+
+          <!-- Channel 2: Lampu 2 (PIN 19) -->
+          <div id="relayCard_2" class="relay-item-container bg-slate-900/80 rounded-xl p-3.5 sm:p-4 border border-slate-800 transition duration-200">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800 flex items-center justify-center shrink-0">
+                  <i id="relayIcon_2" class="fa-regular fa-lightbulb text-slate-500 text-xl sm:text-2xl"></i>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-xs sm:text-sm font-bold text-white truncate">Lampu 2</h3>
+                  <span class="text-[9px] sm:text-[10px] font-mono text-slate-400 block truncate">PIN 19 &bull; Sensor LDR</span>
+                </div>
+              </div>
+              <!-- Toggle -->
+              <label class="switch shrink-0">
+                <input id="relayToggle_2" type="checkbox" />
+                <span class="slider slider-amber"></span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between text-[11px] sm:text-xs pt-2.5 border-t border-slate-800/80">
+              <span class="text-slate-400">Logika: &lt;1500 ADC</span>
+              <span id="relayBadge_2"></span>
+            </div>
+          </div>
+
+          <!-- Channel 3: Kipas 1 (PIN 16) -->
+          <div id="relayCard_3" class="relay-item-container bg-slate-900/80 rounded-xl p-3.5 sm:p-4 border border-slate-800 transition duration-200">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800 flex items-center justify-center shrink-0">
+                  <i id="relayIcon_3" class="fa-solid fa-fan text-slate-500 text-xl sm:text-2xl"></i>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-xs sm:text-sm font-bold text-white truncate">Kipas Ruang 1</h3>
+                  <span class="text-[9px] sm:text-[10px] font-mono text-slate-400 block truncate">PIN 16 &bull; Sensor DHT</span>
+                </div>
+              </div>
+              <!-- Toggle -->
+              <label class="switch shrink-0">
+                <input id="relayToggle_3" type="checkbox" />
+                <span class="slider slider-cyan"></span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between text-[11px] sm:text-xs pt-2.5 border-t border-slate-800/80">
+              <span class="text-slate-400">Logika: &ge;31°C / &gt;60%</span>
+              <span id="relayBadge_3"></span>
+            </div>
+          </div>
+
+          <!-- Channel 4: Kipas 2 (PIN 17) -->
+          <div id="relayCard_4" class="relay-item-container bg-slate-900/80 rounded-xl p-3.5 sm:p-4 border border-slate-800 transition duration-200">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-slate-800 flex items-center justify-center shrink-0">
+                  <i id="relayIcon_4" class="fa-solid fa-fan text-slate-500 text-xl sm:text-2xl"></i>
+                </div>
+                <div class="min-w-0">
+                  <h3 class="text-xs sm:text-sm font-bold text-white truncate">Kipas Ruang 2</h3>
+                  <span class="text-[9px] sm:text-[10px] font-mono text-slate-400 block truncate">PIN 17 &bull; Sensor DHT</span>
+                </div>
+              </div>
+              <!-- Toggle -->
+              <label class="switch shrink-0">
+                <input id="relayToggle_4" type="checkbox" />
+                <span class="slider slider-cyan"></span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between text-[11px] sm:text-xs pt-2.5 border-t border-slate-800/80">
+              <span class="text-slate-400">Logika: &ge;31°C / &gt;60%</span>
+              <span id="relayBadge_4"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Middle Section: Hardware Status, OLED Preview, & Analog Gauges -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+        <!-- Column 1: Virtual SSD1306 128x64 OLED Display -->
+        <div class="glass-panel rounded-2xl p-4 sm:p-5 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs sm:text-sm font-bold text-white flex items-center"><i class="fa-solid fa-display text-sky-400 mr-2"></i> Virtual Display OLED (I2C)</h2>
+            <span class="text-[10px] font-mono text-slate-400">SSD1306 0x3C</span>
+          </div>
+
+          <!-- OLED Screen Box -->
+          <div class="oled-screen p-3 sm:p-4 min-h-[160px] flex flex-col justify-between select-none overflow-x-auto">
+            <div class="space-y-1 text-[11px] sm:text-xs oled-text font-mono font-medium leading-relaxed whitespace-nowrap">
+              <div id="oledLine1" class="tracking-wide">MODE:AKTIF S:0</div>
+              <div id="oledLine2" class="tracking-wide">Suhu:--C RH:--%</div>
+              <div id="oledLine3" class="tracking-wide">Gas:AMAN Api:AMAN</div>
+              <div id="oledLine4" class="tracking-wide">PIR:TIDAK LDR:TERANG</div>
+              <div id="oledLine5" class="tracking-wide">L1:OFF L2:OFF K:OFF</div>
+              <div id="oledLine6" class="tracking-wide">Masuk:0 Keluar:0</div>
+              <div id="oledLine7" class="tracking-wide">WiFi:OK MQTT:OK</div>
+              <div id="oledLine8" class="tracking-wide border-t border-cyan-800/60 pt-1 text-cyan-300">Sistem siap</div>
+            </div>
+          </div>
+
+          <!-- Hardware RGB LED on ESP32 (PIN 13, 14, 15) -->
+          <div class="mt-3 pt-2.5 sm:mt-4 sm:pt-3 border-t border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="text-[11px] sm:text-xs text-slate-400">RGB LED ESP32:</span>
+              <div class="flex items-center space-x-2">
+                <span id="ledRed" class="led-lamp led-red-off" title="LED Merah (PIN 13)"></span>
+                <span id="ledYellow" class="led-lamp led-yellow-off" title="LED Kuning (PIN 14)"></span>
+                <span id="ledGreen" class="led-lamp led-green-on" title="LED Hijau (PIN 15)"></span>
+              </div>
+            </div>
+            <span class="text-[9px] sm:text-[10px] text-slate-400 font-mono">Pins: 13, 14, 15</span>
+          </div>
+        </div>
+
+        <!-- Column 2 & 3: Real-time Analog & Safety Sensors -->
+        <div class="glass-panel rounded-2xl p-4 sm:p-5 lg:col-span-2 flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-3 sm:mb-4">
+            <h2 class="text-xs sm:text-sm font-bold text-white flex items-center"><i class="fa-solid fa-gauge-high text-emerald-400 mr-2"></i> Diagnostik Sensor Analog & Jarak</h2>
+            <span class="text-[10px] sm:text-xs text-slate-400">12-bit ADC ESP32</span>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+            <!-- MQ-2 Gas Sensor Meter -->
+            <div class="bg-slate-900/60 p-3 sm:p-4 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-semibold text-slate-300">MQ-2 Gas / Asap (PIN 34)</span>
+                <span id="valMQ2" class="text-xs font-mono font-bold text-amber-400">0 ADC</span>
+              </div>
+              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden my-2">
+                <div id="barMQ2" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 10%"></div>
+              </div>
+              <div class="flex justify-between text-[9px] sm:text-[10px] text-slate-400 font-mono">
+                <span>0 (Bersih)</span>
+                <span class="text-rose-400 font-bold">Ambang: 1800</span>
+                <span>4095 (Pekat)</span>
+              </div>
+            </div>
+
+            <!-- LDR Light Sensor Meter -->
+            <div class="bg-slate-900/60 p-3 sm:p-4 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-semibold text-slate-300">LDR Intensitas Cahaya (PIN 35)</span>
+                <span id="valLDR" class="text-xs font-mono font-bold text-sky-400">0 ADC</span>
+              </div>
+              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden my-2">
+                <div id="barLDR" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width: 50%"></div>
+              </div>
+              <div class="flex justify-between text-[9px] sm:text-[10px] text-slate-400 font-mono">
+                <span>0 (Gelap)</span>
+                <span class="text-cyan-400 font-bold">Ambang: 1500</span>
+                <span>4095 (Terang)</span>
+              </div>
+            </div>
+
+            <!-- Ultrasonic Distance Gauge -->
+            <div class="bg-slate-900/60 p-3 sm:p-4 rounded-xl border border-slate-800">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-semibold text-slate-300">HC-SR04 Jarak Pintu (PIN 5/18)</span>
+                <span id="valDistance" class="text-xs font-mono font-bold text-emerald-400">0 cm</span>
+              </div>
+              <div class="w-full bg-slate-800 h-2 rounded-full overflow-hidden my-2">
+                <div id="barDistance" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 25%"></div>
+              </div>
+              <div class="flex justify-between text-[9px] sm:text-[10px] text-slate-400 font-mono">
+                <span>0 cm</span>
+                <span id="statusDistance">Deteksi &le;60cm, Lepas &ge;75cm</span>
+                <span>200+ cm</span>
+              </div>
+            </div>
+
+            <!-- Smart Door IR & Ultrasonic Sequence Visualizer -->
+            <div class="bg-slate-900/60 p-3 sm:p-4 rounded-xl border border-slate-800 flex flex-col justify-between">
+              <div class="flex justify-between items-center mb-1">
+                <span class="text-xs font-semibold text-slate-300">Urutan Sensor Pintu</span>
+                <span class="text-[9px] sm:text-[10px] font-mono text-cyan-400">Timeout 1500ms</span>
+              </div>
+              <div class="flex items-center justify-around py-1.5 sm:py-2">
+                <div class="text-center">
+                  <span class="block text-[9px] sm:text-[10px] font-bold uppercase text-slate-400">Luar Pintu</span>
+                  <span class="inline-block px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[10px] sm:text-xs text-sky-400">IR Barrier (A)</span>
+                </div>
+                <div class="flex flex-col items-center">
+                  <span class="text-xs text-slate-400"><i class="fa-solid fa-arrow-right-arrow-left"></i></span>
+                  <span class="text-[8px] sm:text-[9px] text-slate-400 font-mono">A&rarr;B In | B&rarr;A Out</span>
+                </div>
+                <div class="text-center">
+                  <span class="block text-[9px] sm:text-[10px] font-bold uppercase text-slate-400">Dalam Pintu</span>
+                  <span class="inline-block px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono text-[10px] sm:text-xs text-emerald-400">Ultrasonik (B)</span>
+                </div>
+              </div>
+              <div class="text-[9px] sm:text-[10px] text-slate-400 text-center border-t border-slate-800/80 pt-1">Menghitung jumlah siswa masuk & keluar laboratorium secara real-time</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Section: Real-time Telemetry Graphs -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+        <!-- Environmental Chart -->
+        <div class="glass-panel rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs sm:text-sm font-bold text-white flex items-center"><i class="fa-solid fa-chart-line text-rose-400 mr-2"></i> Grafik Suhu & Kelembapan (DHT11)</h2>
+            <span class="text-[9px] sm:text-[10px] font-mono text-slate-400">Update per 1.5s</span>
+          </div>
+          <div class="relative w-full h-52 sm:h-64">
+            <canvas id="chartEnv"></canvas>
+          </div>
+        </div>
+
+        <!-- Analog Sensors Chart -->
+        <div class="glass-panel rounded-2xl p-4 sm:p-5">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-xs sm:text-sm font-bold text-white flex items-center"><i class="fa-solid fa-wave-square text-amber-400 mr-2"></i> Grafik Gas (MQ-2) & Cahaya (LDR)</h2>
+            <span class="text-[9px] sm:text-[10px] font-mono text-slate-400">0 - 4095 ADC</span>
+          </div>
+          <div class="relative w-full h-52 sm:h-64">
+            <canvas id="chartSensors"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive ESP32 Simulator Testing Suite (Appears when enabled) -->
+      <div id="simulationControlPanel" class="hidden glass-panel rounded-2xl p-4 sm:p-5 border border-cyan-500/30">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-xs sm:text-sm font-bold text-cyan-300 flex items-center"><i class="fa-solid fa-flask-vial text-cyan-400 mr-2"></i> Panel Pengujian & Simulator Alur ESP32</h2>
+            <p class="text-[11px] sm:text-xs text-slate-400">Uji coba seluruh logika firmware ESP32 langsung tanpa hardware fisik.</p>
+          </div>
+          <span class="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] sm:text-xs font-mono self-start sm:self-auto"> State Machine Aktif </span>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <!-- Simulate Door Events -->
+          <div class="bg-slate-900/60 p-3 sm:p-3.5 rounded-xl border border-slate-800 space-y-2">
+            <span class="text-xs font-bold text-slate-300 block">Simulasi Pintu Lab</span>
+            <button id="simBtnEnter" type="button" class="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center justify-center">
+              <i class="fa-solid fa-person-walking-arrow-right mr-1.5"></i> Siswa Masuk (A &rarr; B)
+            </button>
+            <button id="simBtnExit" type="button" class="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-amber-600 hover:bg-amber-500 text-white transition flex items-center justify-center">
+              <i class="fa-solid fa-person-walking-arrow-loop-left mr-1.5"></i> Siswa Keluar (B &rarr; A)
+            </button>
+          </div>
+
+          <!-- Simulate Motion & Dark -->
+          <div class="bg-slate-900/60 p-3 sm:p-3.5 rounded-xl border border-slate-800 space-y-2.5">
+            <span class="text-xs font-bold text-slate-300 block">Simulasi Gerak & Cahaya</span>
+            <button id="simBtnPIR" type="button" class="w-full py-2 px-3 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition flex items-center justify-center">
+              <i class="fa-solid fa-person-running mr-1.5"></i> Picu PIR Gerak (Lampu 1)
+            </button>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-xs text-slate-300">Ruangan Gelap (LDR)</span>
+              <label class="switch shrink-0">
+                <input id="simToggleDark" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Simulate Gas & Fire -->
+          <div class="bg-slate-900/60 p-3 sm:p-3.5 rounded-xl border border-slate-800 space-y-2.5">
+            <span class="text-xs font-bold text-slate-300 block">Simulasi Bahaya Darurat</span>
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-300">Kebocoran Gas MQ-2</span>
+              <label class="switch shrink-0">
+                <input id="simToggleGas" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="flex items-center justify-between">
+              <span class="text-xs text-slate-300">Picu Deteksi Api Flame</span>
+              <label class="switch shrink-0">
+                <input id="simToggleFlame" type="checkbox" />
+                <span class="slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Sliders for Environment & Distance -->
+          <div class="bg-slate-900/60 p-3 sm:p-3.5 rounded-xl border border-slate-800 space-y-2 text-xs">
+            <div>
+              <div class="flex justify-between text-slate-400 mb-1 text-[11px]">
+                <span>Suhu (&ge;31°C Kipas):</span>
+                <span id="simDisplayTemp" class="font-mono text-rose-400">28.5°C</span>
+              </div>
+              <input id="simSliderTemp" type="range" min="20" max="40" step="0.5" value="28.5" class="w-full accent-rose-500 cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-slate-400 mb-1 text-[11px]">
+                <span>Kelembapan (&gt;60% Kipas):</span>
+                <span id="simDisplayHum" class="font-mono text-cyan-400">55%</span>
+              </div>
+              <input id="simSliderHum" type="range" min="20" max="95" step="1" value="55" class="w-full accent-cyan-500 cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-slate-400 mb-1 text-[11px]">
+                <span>Jarak Ultrasonik:</span>
+                <span id="simDisplayDist" class="font-mono text-emerald-400">150 cm</span>
+              </div>
+              <input id="simSliderDist" type="range" min="10" max="250" step="5" value="150" class="w-full accent-emerald-500 cursor-pointer" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Event Logs & MQTT Raw Telemetry Monitor -->
+      <div class="glass-panel rounded-2xl p-4 sm:p-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-terminal text-cyan-400"></i>
+            <h2 class="text-xs sm:text-sm font-bold text-white">Log Aktivitas & Monitor MQTT Real-time</h2>
+          </div>
+          <div class="flex items-center justify-between sm:justify-end space-x-3 text-[10px] sm:text-xs">
+            <span class="font-mono text-slate-400 truncate">rpl/smartlab/telemetry &bull; control</span>
+            <button id="btnClearLogs" type="button" class="text-slate-400 hover:text-slate-200 shrink-0"><i class="fa-solid fa-trash-can mr-1"></i> Bersihkan</button>
+          </div>
+        </div>
+
+        <!-- Log Terminal Window -->
+        <div id="logContainer" class="bg-slate-950/90 rounded-xl p-3 border border-slate-800/80 h-36 sm:h-44 overflow-y-auto space-y-1">
+          <div class="text-[10px] sm:text-xs font-mono text-slate-500 italic py-1">Menunggu pesan MQTT dari ESP32 atau aktivitas simulator...</div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-slate-800/80 bg-slate-950 py-4 text-center text-xs text-slate-500">
+      <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] sm:text-xs">
+        <p>&copy; 2026 RPL Smart Laboratory &bull; IoT Smart Building &bull; ESP32 DevKit V1 38-Pin</p>
+        <div class="flex space-x-3 text-slate-400">
+          <span>broker.emqx.io</span>
+          <span>Active LOW</span>
+          <span>Port 8084 WSS</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- MQTT Configuration Settings Modal -->
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-3 sm:p-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-4 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <h3 class="text-sm sm:text-base font-bold text-white flex items-center"><i class="fa-solid fa-sliders text-cyan-400 mr-2"></i> Pengaturan Koneksi MQTT</h3>
+          <button id="btnCloseSettings" type="button" class="text-slate-400 hover:text-white p-1">
+            <i class="fa-solid fa-xmark text-lg"></i>
+          </button>
+        </div>
+
+        <div class="space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">MQTT Broker Host</label>
+            <input id="cfgBrokerHost" type="text" value="broker.emqx.io" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono focus:border-cyan-500 focus:outline-none" />
+            <span class="text-[10px] text-slate-400">Default EMQX Public Broker: broker.emqx.io</span>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">WebSocket Port</label>
+            <input id="cfgBrokerPort" type="number" value="8084" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono focus:border-cyan-500 focus:outline-none" />
+            <span class="text-[10px] text-slate-400">8084 (Secure WSS) atau 8083 (WS)</span>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Topik Telemetry (ESP32 &rarr; Web)</label>
+            <input id="cfgTopicTelemetry" type="text" value="rpl/smartlab/telemetry" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono focus:border-cyan-500 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-300 mb-1">Topik Kontrol (Web &rarr; ESP32)</label>
+            <input id="cfgTopicControl" type="text" value="rpl/smartlab/control" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono focus:border-cyan-500 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-800 flex justify-end space-x-2">
+          <button id="btnSaveSettings" type="button" class="w-full sm:w-auto px-4 py-2 rounded-xl text-xs font-bold bg-cyan-600 hover:bg-cyan-500 text-white transition">Simpan & Hubungkan Ulang</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scripts -->
+    <script src="js/mqtt-client.js"></script>
+    <script src="js/simulator.js"></script>
+    <script src="js/app.js"></script>
+  </body>
+</html>
